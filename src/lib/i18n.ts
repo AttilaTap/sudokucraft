@@ -24,6 +24,7 @@ type Dict = {
   solvedWith: (mistakes: number) => string;
   playAgain: string;
   language: string;
+  privacy: string;
 };
 
 export const dict: Record<Lang, Dict> = {
@@ -54,6 +55,7 @@ export const dict: Record<Lang, Dict> = {
     solvedWith: (m) => (m === 0 ? "Hibátlan megoldás! 🌟" : `Megoldva ${m} hibával.`),
     playAgain: "Még egyet!",
     language: "Nyelv",
+    privacy: "Adatvédelem",
   },
   en: {
     newGame: "New game",
@@ -82,5 +84,6 @@ export const dict: Record<Lang, Dict> = {
     solvedWith: (m) => (m === 0 ? "Solved without a single mistake! 🌟" : `Solved with ${m} mistake${m === 1 ? "" : "s"}.`),
     playAgain: "Another one!",
     language: "Language",
+    privacy: "Privacy",
   },
 };

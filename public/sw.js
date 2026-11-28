@@ -2,7 +2,7 @@
 //  - pages: network first, fall back to the cached copy (so the app opens without internet)
 //  - hashed build assets, icons, fonts: cache first (they never change under the same URL)
 //  - /api/*: always network (sync handles being offline itself)
-const CACHE = "sudokucraft-v1";
+const CACHE = "sudokucraft-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -28,10 +28,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put("/", res.clone()));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(url.pathname, copy));
+          }
           return res;
         })
-        .catch(() => caches.match("/")),
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/"))),
     );
     return;
   }

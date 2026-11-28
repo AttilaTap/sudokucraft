@@ -356,6 +356,9 @@ export function SudokuApp() {
               </button>
             </div>
           )}
+          <a href="/privacy" className="mt-4 block text-center text-base text-[var(--muted)] underline">
+            {t.privacy}
+          </a>
         </Dialog>
       )}
 
