@@ -1,26 +1,91 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f6f0e4;
+  --surface: #fffdf8;
+  --ink: #1f2d44;
+  --muted: #6b7385;
+  --line: #24457a;
+  --thin: #cfc6b4;
+  --given: #1f2d44;
+  --entry: #2a5db0;
+  --wrong: #c0392b;
+  --wrong-bg: #fbe1dc;
+  --sel: #f6c560;
+  --sel-strong: #d9961a;
+  --peer: #ede4d1;
+  --same: #f7dc9c;
+  --accent: #24457a;
+  --accent-ink: #ffffff;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #141a24;
+    --surface: #1c2432;
+    --ink: #e8ecf3;
+    --muted: #9aa4b6;
+    --line: #8fb0e6;
+    --thin: #39455a;
+    --given: #e8ecf3;
+    --entry: #8fc1ff;
+    --wrong: #ff7b6b;
+    --wrong-bg: #4a2523;
+    --sel: #6b5520;
+    --sel-strong: #f0b743;
+    --peer: #263043;
+    --same: #4a3f20;
+    --accent: #8fb0e6;
+    --accent-ink: #10161f;
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --font-sans: var(--font-nunito);
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-nunito), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  touch-action: manipulation; /* no double-tap zoom delay on phones */
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+@layer components {
+  .icon-btn {
+    @apply flex h-11 min-w-11 items-center justify-center rounded-full text-[var(--line)] active:bg-[var(--peer)];
+  }
+  .tool-btn {
+    @apply flex h-14 items-center justify-center gap-2 rounded-xl border-2 border-[var(--thin)] bg-[var(--surface)] text-lg font-bold transition-colors active:scale-95;
+  }
+  .num-btn {
+    @apply flex h-[4.25rem] flex-col items-center justify-center rounded-xl bg-[var(--surface)] font-bold text-[var(--entry)] shadow-sm ring-1 ring-[var(--thin)] active:scale-95 active:bg-[var(--sel)];
+  }
+  /* notes mode: dashed outline + pencil-ish color so it's obvious the keys write small marks */
+  .num-btn-notes {
+    @apply text-[var(--sel-strong)] outline-2 outline-offset-[-2px] outline-dashed outline-[var(--sel-strong)];
+  }
+  .primary-btn {
+    @apply w-full rounded-xl bg-[var(--accent)] py-4 text-xl font-bold text-[var(--accent-ink)] active:scale-[0.98];
+  }
+  .secondary-btn {
+    @apply w-full rounded-xl border-2 border-[var(--thin)] py-4 text-xl font-bold active:scale-[0.98];
+  }
 }
