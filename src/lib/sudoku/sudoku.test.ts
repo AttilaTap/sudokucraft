@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UNITS, stringToGrid } from "./core";
-import { DIFFICULTIES, dailyDifficulty, generate, generateDaily } from "./generator";
+import { CLUES, DIFFICULTIES, dailyDifficulty, generate, generateDaily } from "./generator";
 import { rate } from "./rater";
 import { countSolutions, randomFullGrid, solve } from "./solver";
 
@@ -38,11 +38,14 @@ describe("rater", () => {
 
 describe("generator", () => {
   for (const [idx, d] of DIFFICULTIES.entries()) {
-    it(`generates unique ${d} puzzles at the right level`, () => {
+    it(`generates unique ${d} puzzles at the right level and clue count`, () => {
       for (let n = 0; n < 5; n++) {
         const p = generate(d);
         expect(countSolutions(p.puzzle)).toBe(1);
         expect(p.level).toBe(idx + 1);
+        const givens = p.puzzle.filter(Boolean).length;
+        expect(givens).toBeGreaterThanOrEqual(CLUES[d][0]);
+        expect(givens).toBeLessThanOrEqual(CLUES[d][1]);
         expect(isValidSolution(p.solution)).toBe(true);
         p.puzzle.forEach((v, i) => v && expect(v).toBe(p.solution[i]));
       }
