@@ -130,3 +130,23 @@ button:focus-visible {
     @apply w-full rounded-xl border-2 border-[var(--thin)] py-4 text-xl font-extrabold active:scale-[0.98];
   }
 }
+
+/* win confetti (see Confetti.tsx) */
+.confetti span {
+  position: absolute;
+  top: -20px;
+  animation-name: confetti-fall;
+  animation-timing-function: cubic-bezier(0.25, 0.6, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes confetti-fall {
+  to {
+    transform: translate(var(--drift), 105dvh) rotate(var(--spin));
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+}

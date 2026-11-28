@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UNITS, stringToGrid } from "./core";
-import { DIFFICULTIES, generate } from "./generator";
+import { DIFFICULTIES, dailyDifficulty, generate, generateDaily } from "./generator";
 import { rate } from "./rater";
 import { countSolutions, randomFullGrid, solve } from "./solver";
 
@@ -48,4 +48,21 @@ describe("generator", () => {
       }
     });
   }
+});
+
+describe("daily puzzle", () => {
+  it("is identical for the same date and different across dates", () => {
+    const a = generateDaily("2026-11-28");
+    const b = generateDaily("2026-11-28");
+    const c = generateDaily("2026-11-29");
+    expect(a.puzzle).toEqual(b.puzzle);
+    expect(a.puzzle).not.toEqual(c.puzzle);
+    expect(countSolutions(a.puzzle)).toBe(1);
+  });
+
+  it("follows the weekday schedule", () => {
+    expect(dailyDifficulty("2026-11-28")).toBe("hard"); // Saturday
+    expect(dailyDifficulty("2026-11-29")).toBe("easy"); // Sunday
+    expect(generateDaily("2026-11-28").difficulty).toBe("hard");
+  });
 });

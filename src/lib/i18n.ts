@@ -29,6 +29,19 @@ type Dict = {
   lightMode: string;
   on: string;
   off: string;
+  daily: string;
+  dailyHint: string;
+  dailySolved: (stars: string) => string;
+  streak: (n: number) => string;
+  bestStreak: string;
+  totalSolved: string;
+  flawlessCount: string;
+  badgesTitle: string;
+  newBadge: string;
+  share: string;
+  copied: string;
+  shareText: (day: string, stars: string, mistakes: number) => string;
+  badges: Record<string, [name: string, hint: string]>;
 };
 
 export const dict: Record<Lang, Dict> = {
@@ -64,6 +77,37 @@ export const dict: Record<Lang, Dict> = {
     lightMode: "Világos mód",
     on: "BE",
     off: "KI",
+    daily: "Napi rejtvény",
+    dailyHint: "Ma mindenki ugyanezt kapja",
+    dailySolved: (st) => `Mára kész ${st}`,
+    streak: (n) => `${n} napja egymás után`,
+    bestStreak: "Leghosszabb sorozat",
+    totalSolved: "Összes megoldott",
+    flawlessCount: "Hibátlan",
+    badgesTitle: "Kitüntetések",
+    newBadge: "Új kitüntetés!",
+    share: "Megosztás",
+    copied: "Vágólapra másolva!",
+    shareText: (day, st, m) => `☀️ Napi sudoku ${day}
+${st}  ${m === 0 ? "hibátlan" : `${m} hiba`}
+https://sudokucraft.vercel.app`,
+    badges: {
+      first: ["Első megoldás", "Oldj meg egy rejtvényt"],
+      flawless: ["Hibátlan", "Oldj meg egyet hiba nélkül"],
+      medium: ["Közepes", "Oldj meg egy közepeset"],
+      hard: ["Nehéz", "Oldj meg egy nehezet"],
+      expert: ["Mester", "Oldj meg egy mester szintűt"],
+      solved10: ["10 megoldás", "Oldj meg 10 rejtvényt"],
+      solved50: ["50 megoldás", "Oldj meg 50 rejtvényt"],
+      solved100: ["100 megoldás", "Oldj meg 100 rejtvényt"],
+      flawless10: ["Gyémánt", "10 hibátlan megoldás"],
+      streak3: ["3 napos sorozat", "Játssz 3 napig egymás után"],
+      streak7: ["Egy teljes hét", "Játssz 7 napig egymás után"],
+      streak30: ["Egy teljes hónap", "Játssz 30 napig egymás után"],
+      daily1: ["Napi rejtvény", "Oldd meg a napi rejtvényt"],
+      daily10: ["10 napi", "10 napi rejtvény megoldva"],
+      daily30: ["30 napi", "30 napi rejtvény megoldva"],
+    },
   },
   en: {
     newGame: "New game",
@@ -97,5 +141,36 @@ export const dict: Record<Lang, Dict> = {
     lightMode: "Light mode",
     on: "ON",
     off: "OFF",
+    daily: "Daily puzzle",
+    dailyHint: "Everyone gets the same one today",
+    dailySolved: (st) => `Done for today ${st}`,
+    streak: (n) => `${n} day${n === 1 ? "" : "s"} in a row`,
+    bestStreak: "Longest streak",
+    totalSolved: "Total solved",
+    flawlessCount: "Flawless",
+    badgesTitle: "Badges",
+    newBadge: "New badge!",
+    share: "Share",
+    copied: "Copied to clipboard!",
+    shareText: (day, st, m) => `☀️ Daily sudoku ${day}
+${st}  ${m === 0 ? "flawless" : `${m} mistake${m === 1 ? "" : "s"}`}
+https://sudokucraft.vercel.app`,
+    badges: {
+      first: ["First solve", "Solve a puzzle"],
+      flawless: ["Flawless", "Solve one without mistakes"],
+      medium: ["Medium", "Solve a medium puzzle"],
+      hard: ["Hard", "Solve a hard puzzle"],
+      expert: ["Expert", "Solve an expert puzzle"],
+      solved10: ["10 solved", "Solve 10 puzzles"],
+      solved50: ["50 solved", "Solve 50 puzzles"],
+      solved100: ["100 solved", "Solve 100 puzzles"],
+      flawless10: ["Diamond", "10 flawless solves"],
+      streak3: ["3-day streak", "Play 3 days in a row"],
+      streak7: ["A whole week", "Play 7 days in a row"],
+      streak30: ["A whole month", "Play 30 days in a row"],
+      daily1: ["Daily puzzle", "Solve a daily puzzle"],
+      daily10: ["10 dailies", "Solve 10 daily puzzles"],
+      daily30: ["30 dailies", "Solve 30 daily puzzles"],
+    },
   },
 };

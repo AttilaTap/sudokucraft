@@ -3,15 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signIn, signOut } from "next-auth/react";
 import { Board } from "./Board";
+import { Confetti } from "./Confetti";
 import { Dialog } from "./Dialog";
 import { ChartIcon, EraseIcon, MoonIcon, PencilIcon, PlusIcon, SunIcon, UserIcon } from "./icons";
 import { Game, SaveDoc, emptyDoc, enter, isGiven, newGame, placedCount, toggleNote, valueAt } from "@/lib/game";
 import { Lang, dict } from "@/lib/i18n";
 import { Theme, applyTheme, currentTheme, loadLang, saveLang, saveTheme } from "@/lib/settings";
-import { DIFFICULTIES, Difficulty, Puzzle } from "@/lib/sudoku/generator";
+import { BADGES, currentStreak, dayKey, emptyProgress, recordWin, starsFor } from "@/lib/progress";
+import { DIFFICULTIES, Difficulty, Puzzle, dailyDifficulty } from "@/lib/sudoku/generator";
+import type { WorkerRequest } from "@/lib/sudoku/worker";
 import { User, fetchRemote, loadLocal, pushRemote, saveLocal } from "@/lib/sync";
 
 type Panel = "new" | "stats" | "account" | null;
+type WinInfo = { stars: number; mistakes: number; newBadges: string[]; streak: number; daily?: string };
+
+const starText = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
 
 export function SudokuApp() {
   const [ready, setReady] = useState(false);
@@ -22,7 +28,8 @@ export function SudokuApp() {
   const [notesMode, setNotesMode] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [generating, setGenerating] = useState<Difficulty | null>(null);
-  const [winSeen, setWinSeen] = useState(true);
+  const [win, setWin] = useState<WinInfo | null>(null);
+  const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useState<Theme>("light");
   // digit highlighted by tapping a key with no editable cell selected
   const [focusDigit, setFocusDigit] = useState<number | null>(null);
@@ -95,21 +102,27 @@ export function SudokuApp() {
       if (!cur.game) return;
       const g = fn(cur.game);
       if (g === cur.game) return;
-      const justWon = g.completed && !cur.game.completed;
-      const stats = justWon
-        ? { ...cur.stats, [g.difficulty]: { ...cur.stats[g.difficulty], won: cur.stats[g.difficulty].won + 1 } }
-        : cur.stats;
-      if (justWon) {
-        setWinSeen(false);
-        setSelected(null);
+      if (!(g.completed && !cur.game.completed)) {
+        commit({ ...cur, game: g });
+        return;
       }
-      commit({ ...cur, game: g, stats });
+      // solved: count it, update streak / badges, then celebrate
+      const stats = { ...cur.stats, [g.difficulty]: { ...cur.stats[g.difficulty], won: cur.stats[g.difficulty].won + 1 } };
+      const { progress, newBadges } = recordWin({ ...cur, stats }, g);
+      commit({ ...cur, game: g, stats, progress });
+      setSelected(null);
+      setCopied(false);
+      setWin({ stars: starsFor(g.mistakes), mistakes: g.mistakes, newBadges, streak: progress.streak, daily: g.daily });
     },
     [commit],
   );
 
   // --- puzzle generation in a web worker ---
-  const startGame = (difficulty: Difficulty) => {
+  const startGame = (difficulty: Difficulty, daily?: string) => {
+    if (daily && docRef.current.game?.daily === daily) {
+      setPanel(null); // already playing today's puzzle
+      return;
+    }
     worker.current?.terminate();
     const w = new Worker(new URL("../lib/sudoku/worker.ts", import.meta.url));
     worker.current = w;
@@ -120,12 +133,12 @@ export function SudokuApp() {
       worker.current = null;
       const cur = docRef.current;
       const stats = { ...cur.stats, [difficulty]: { ...cur.stats[difficulty], played: cur.stats[difficulty].played + 1 } };
-      commit({ ...cur, game: newGame(e.data), stats });
+      commit({ ...cur, game: newGame(e.data, daily), stats });
       setSelected(null);
       setNotesMode(false);
       setGenerating(null);
     };
-    w.postMessage(difficulty);
+    w.postMessage((daily ? { daily } : { difficulty }) satisfies WorkerRequest);
   };
 
   const cancelGenerating = () => {
@@ -202,7 +215,24 @@ export function SudokuApp() {
 
   const selectedEditable = !!game && selected !== null && !isGiven(game, selected) && !game.completed;
   const canErase = selectedEditable && (valueAt(game!, selected!) !== 0 || game!.notes[selected!] !== 0);
-  const showWin = game?.completed && !winSeen;
+  const progress = doc.progress ?? emptyProgress();
+  const today = dayKey();
+  const streak = currentStreak(progress, today);
+  const todayDaily = progress.daily[today];
+
+  const shareDaily = async (w: WinInfo) => {
+    const [, m, d] = w.daily!.split("-");
+    const text = t.shareText(`${m}.${d}.`, starText(w.stars), w.mistakes);
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+      }
+    } catch {
+      // share sheet dismissed
+    }
+  };
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-[520px] flex-col px-4 pt-[max(env(safe-area-inset-top),0.5rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)]">
@@ -238,8 +268,13 @@ export function SudokuApp() {
       <main className="flex min-h-0 flex-1 flex-col justify-center gap-3 py-2">
         <div className="flex shrink-0 items-center justify-between text-lg">
           <span className="rounded-full bg-[var(--peer)] px-3 py-1 font-extrabold">
-            {game ? t.difficulty[game.difficulty] : " "}
+            {game ? (game.daily ? `☀️ ${t.difficulty[game.difficulty]}` : t.difficulty[game.difficulty]) : " "}
           </span>
+          {streak > 0 && (
+            <span className="text-lg font-extrabold" aria-label={t.streak(streak)}>
+              🔥 {streak}
+            </span>
+          )}
           {game && (
             <span className="font-semibold text-[var(--muted)]">
               {t.mistakes}:{" "}
@@ -260,6 +295,10 @@ export function SudokuApp() {
         </div>
 
         <div className="grid shrink-0 grid-cols-2 gap-2">
+          <button onClick={() => setPanel("new")} className="tool-btn">
+            <PlusIcon />
+            {t.newGame}
+          </button>
           <button
             onClick={() => setNotesMode((m) => !m)}
             aria-pressed={notesMode}
@@ -270,10 +309,6 @@ export function SudokuApp() {
             <span className={`rounded-full px-2 text-sm font-extrabold ${notesMode ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-[var(--peer)]"}`}>
               {notesMode ? t.on : t.off}
             </span>
-          </button>
-          <button onClick={() => setPanel("new")} className="tool-btn">
-            <PlusIcon />
-            {t.newGame}
           </button>
         </div>
 
@@ -305,6 +340,24 @@ export function SudokuApp() {
       {panel === "new" && (
         <Dialog title={t.chooseDifficulty} onClose={game ? () => setPanel(null) : undefined}>
           <div className="flex flex-col gap-3">
+            <button
+              // stays fully readable once solved (a disabled button would be faded), it just does nothing
+              onClick={() => !todayDaily && startGame(dailyDifficulty(today), today)}
+              aria-disabled={!!todayDaily}
+              className={`flex items-center gap-4 rounded-xl border-2 border-[var(--sel-strong)] bg-[var(--same)] p-4 text-left ${todayDaily ? "cursor-default" : "active:scale-[0.98]"}`}
+            >
+              <span className="text-4xl" aria-hidden>
+                {todayDaily ? "✅" : "☀️"}
+              </span>
+              <span>
+                <span className="block text-xl font-extrabold">
+                  {t.daily} · {t.difficulty[dailyDifficulty(today)]}
+                </span>
+                <span className="block font-semibold">
+                  {todayDaily ? t.dailySolved(starText(starsFor(todayDaily.mistakes))) : t.dailyHint}
+                </span>
+              </span>
+            </button>
             {DIFFICULTIES.map((d, i) => (
               <button key={d} onClick={() => startGame(d)} className="flex items-center gap-4 rounded-xl border-2 border-[var(--thin)] p-4 text-left active:scale-[0.98] hover:border-[var(--accent)]">
                 <span className="text-2xl tracking-tighter text-[var(--sel-strong)]" aria-hidden>
@@ -340,6 +393,21 @@ export function SudokuApp() {
 
       {panel === "stats" && (
         <Dialog title={t.stats} onClose={() => setPanel(null)}>
+          <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+            {[
+              [`🔥 ${streak}`, t.streak(streak).replace(/^\d+\s*/, "")],
+              [`✅ ${DIFFICULTIES.reduce((n, d) => n + doc.stats[d].won, 0)}`, t.totalSolved],
+              [`🌟 ${progress.flawless}`, t.flawlessCount],
+            ].map(([big, small]) => (
+              <div key={small} className="rounded-xl bg-[var(--peer)] px-1 py-2">
+                <div className="text-2xl font-black">{big}</div>
+                <div className="text-sm leading-tight font-bold text-[var(--muted)]">{small}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mb-3 text-center text-[var(--muted)]">
+            {t.bestStreak}: <b className="text-[var(--ink)]">{progress.bestStreak}</b>
+          </p>
           <table className="w-full text-lg">
             <thead>
               <tr className="text-[var(--muted)]">
@@ -358,6 +426,30 @@ export function SudokuApp() {
               ))}
             </tbody>
           </table>
+
+          <h3 className="mt-5 mb-2 text-xl font-extrabold">
+            {t.badgesTitle} ({Object.keys(progress.badges).length}/{BADGES.length})
+          </h3>
+          <ul className="grid grid-cols-3 gap-2">
+            {BADGES.map((b) => {
+              const got = !!progress.badges[b.id];
+              const [name, hint] = t.badges[b.id];
+              return (
+                <li
+                  key={b.id}
+                  className={`flex flex-col items-center rounded-xl border-2 p-2 text-center ${
+                    got ? "border-[var(--sel-strong)] bg-[var(--same)]" : "border-dashed border-[var(--thin)]"
+                  }`}
+                >
+                  <span className={`text-3xl ${got ? "" : "opacity-30 grayscale"}`} aria-hidden>
+                    {b.icon}
+                  </span>
+                  <span className="text-sm leading-tight font-extrabold">{name}</span>
+                  {!got && <span className="mt-0.5 text-xs leading-tight font-semibold text-[var(--muted)]">{hint}</span>}
+                </li>
+              );
+            })}
+          </ul>
           <button onClick={() => setPanel(null)} className="primary-btn mt-5">
             {t.close}
           </button>
@@ -400,19 +492,43 @@ export function SudokuApp() {
         </Dialog>
       )}
 
-      {showWin && game && (
-        <Dialog title={`${t.congrats} 🎉`} onClose={() => setWinSeen(true)}>
-          <p className="mb-5 text-center text-xl">{t.solvedWith(game.mistakes)}</p>
-          <button
-            onClick={() => {
-              setWinSeen(true);
-              setPanel("new");
-            }}
-            className="primary-btn"
-          >
-            {t.playAgain}
-          </button>
-        </Dialog>
+      {win && (
+        <>
+          <Confetti />
+          <Dialog title={`${t.congrats} 🎉`} onClose={() => setWin(null)}>
+            <p className="text-center text-5xl tracking-wider text-[var(--sel-strong)]" aria-label={`${win.stars}/3`}>
+              {starText(win.stars)}
+            </p>
+            <p className="mt-2 text-center text-xl font-semibold">{t.solvedWith(win.mistakes)}</p>
+            {win.streak > 1 && <p className="mt-1 text-center text-lg font-bold">🔥 {t.streak(win.streak)}</p>}
+
+            {win.newBadges.length > 0 && (
+              <div className="mt-4 rounded-xl border-2 border-[var(--sel-strong)] bg-[var(--same)] p-3 text-center">
+                <p className="font-extrabold">{t.newBadge}</p>
+                {win.newBadges.map((id) => (
+                  <p key={id} className="text-lg font-bold">
+                    {BADGES.find((b) => b.id === id)?.icon} {t.badges[id][0]}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {win.daily && (
+              <button onClick={() => shareDaily(win)} className="secondary-btn mt-4">
+                {copied ? t.copied : `📤 ${t.share}`}
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setWin(null);
+                setPanel("new");
+              }}
+              className="primary-btn mt-3"
+            >
+              {t.playAgain}
+            </button>
+          </Dialog>
+        </>
       )}
     </div>
   );

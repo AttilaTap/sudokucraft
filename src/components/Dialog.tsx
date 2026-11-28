@@ -21,7 +21,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose?: 
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-[var(--surface)] p-5 text-[var(--ink)] shadow-xl"
+        className="max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-[var(--surface)] p-5 text-[var(--ink)] shadow-xl"
       >
         <h2 className="mb-4 text-center text-2xl font-bold">{title}</h2>
         {children}

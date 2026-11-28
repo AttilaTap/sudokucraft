@@ -1,4 +1,4 @@
-import { SaveDoc, emptyDoc, isSaveDoc } from "./game";
+import { SaveDoc, emptyDoc, isSaveDoc, normalizeDoc } from "./game";
 
 // Local-first: the phone's storage is always written; when signed in the same
 // document is mirrored to the server, newest `updatedAt` wins.
@@ -8,7 +8,7 @@ const KEY = "sudokucraft:save";
 export function loadLocal(): SaveDoc {
   try {
     const doc = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    return isSaveDoc(doc) ? doc : emptyDoc();
+    return isSaveDoc(doc) ? normalizeDoc(doc) : emptyDoc();
   } catch {
     return emptyDoc();
   }
@@ -29,7 +29,7 @@ export async function fetchRemote(): Promise<{ user: User | null; doc: SaveDoc |
     const res = await fetch("/api/progress", { cache: "no-store" });
     if (!res.ok) return { user: null, doc: null };
     const body = await res.json();
-    return { user: body.user, doc: isSaveDoc(body.doc) ? body.doc : null };
+    return { user: body.user, doc: isSaveDoc(body.doc) ? normalizeDoc(body.doc) : null };
   } catch {
     return { user: null, doc: null }; // offline
   }

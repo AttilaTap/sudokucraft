@@ -1,5 +1,6 @@
 import { PEERS, bit } from "./sudoku/core";
 import { DIFFICULTIES, Difficulty, Puzzle } from "./sudoku/generator";
+import { Progress, emptyProgress, isProgress } from "./progress";
 
 export type Game = {
   difficulty: Difficulty;
@@ -10,19 +11,23 @@ export type Game = {
   mistakes: number;
   completed: boolean;
   startedAt: number;
+  daily?: string; // YYYY-MM-DD when this is the puzzle of the day
 };
 
 export type Stats = Record<Difficulty, { played: number; won: number }>;
 
 /** Everything we persist — locally and, when signed in, to the server. */
-export type SaveDoc = { game: Game | null; stats: Stats; updatedAt: number };
+// `progress` is optional only so saves from before it existed still load (see normalizeDoc).
+export type SaveDoc = { game: Game | null; stats: Stats; progress?: Progress; updatedAt: number };
 
 export const emptyStats = (): Stats =>
   Object.fromEntries(DIFFICULTIES.map((d) => [d, { played: 0, won: 0 }])) as Stats;
 
-export const emptyDoc = (): SaveDoc => ({ game: null, stats: emptyStats(), updatedAt: 0 });
+export const emptyDoc = (): SaveDoc => ({ game: null, stats: emptyStats(), progress: emptyProgress(), updatedAt: 0 });
 
-export function newGame(p: Puzzle): Game {
+export const normalizeDoc = (d: SaveDoc): SaveDoc => (d.progress ? d : { ...d, progress: emptyProgress() });
+
+export function newGame(p: Puzzle, daily?: string): Game {
   const puzzle = p.puzzle.join("");
   return {
     difficulty: p.difficulty,
@@ -33,6 +38,7 @@ export function newGame(p: Puzzle): Game {
     mistakes: 0,
     completed: false,
     startedAt: Date.now(),
+    ...(daily ? { daily } : {}),
   };
 }
 
@@ -81,6 +87,7 @@ export function isSaveDoc(x: unknown): x is SaveDoc {
   if (!x || typeof x !== "object") return false;
   const d = x as SaveDoc;
   if (typeof d.updatedAt !== "number" || !d.stats || typeof d.stats !== "object") return false;
+  if (d.progress !== undefined && !isProgress(d.progress)) return false;
   for (const k of DIFFICULTIES) {
     const s = d.stats[k];
     if (!s || typeof s.played !== "number" || typeof s.won !== "number") return false;
@@ -98,6 +105,7 @@ export function isSaveDoc(x: unknown): x is SaveDoc {
     g.notes.every((n) => Number.isInteger(n) && n >= 0 && n <= 0x1ff) &&
     typeof g.mistakes === "number" &&
     typeof g.completed === "boolean" &&
-    typeof g.startedAt === "number"
+    typeof g.startedAt === "number" &&
+    (g.daily === undefined || (typeof g.daily === "string" && /^\d{4}-\d{2}-\d{2}$/.test(g.daily)))
   );
 }

@@ -5,7 +5,7 @@ import { ALL, Grid, boxOf, colOf, popcount, rowOf, shuffle } from "./core";
  * always branch on the empty cell with the fewest legal digits.
  * Stops as soon as `limit` solutions are found, so `limit = 2` is a cheap uniqueness test.
  */
-function search(grid: Grid, limit: number, randomize: boolean): { count: number; first: Grid | null } {
+function search(grid: Grid, limit: number, rand?: () => number): { count: number; first: Grid | null } {
   const g = grid.slice();
   const rows = new Uint16Array(9);
   const cols = new Uint16Array(9);
@@ -49,7 +49,7 @@ function search(grid: Grid, limit: number, randomize: boolean): { count: number;
 
     const digits: number[] = [];
     for (let d = 1; d <= 9; d++) if (bestMask & (1 << (d - 1))) digits.push(d);
-    if (randomize) shuffle(digits);
+    if (rand) shuffle(digits, rand);
 
     const r = rowOf(best), c = colOf(best), x = boxOf(best);
     for (const d of digits) {
@@ -73,14 +73,14 @@ function search(grid: Grid, limit: number, randomize: boolean): { count: number;
 
 /** Number of solutions, capped at `limit`. */
 export function countSolutions(grid: Grid, limit = 2): number {
-  return search(grid, limit, false).count;
+  return search(grid, limit).count;
 }
 
 export function solve(grid: Grid): Grid | null {
-  return search(grid, 1, false).first;
+  return search(grid, 1).first;
 }
 
-/** A uniformly shuffled, completely filled valid grid. */
-export function randomFullGrid(): Grid {
-  return search(new Array(81).fill(0), 1, true).first!;
+/** A randomly shuffled, completely filled valid grid. Pass a seeded `rand` for repeatable grids. */
+export function randomFullGrid(rand: () => number = Math.random): Grid {
+  return search(new Array(81).fill(0), 1, rand).first!;
 }
