@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { signIn, signOut } from "next-auth/react";
 import { Board } from "./Board";
 import { Dialog } from "./Dialog";
-import { ChartIcon, EraseIcon, PencilIcon, PlusIcon, UserIcon } from "./icons";
+import { ChartIcon, EraseIcon, MoonIcon, PencilIcon, PlusIcon, SunIcon, UserIcon } from "./icons";
 import { Game, SaveDoc, emptyDoc, enter, isGiven, newGame, placedCount, toggleNote, valueAt } from "@/lib/game";
 import { Lang, dict } from "@/lib/i18n";
-import { loadLang, saveLang } from "@/lib/settings";
+import { Theme, applyTheme, currentTheme, loadLang, saveLang, saveTheme } from "@/lib/settings";
 import { DIFFICULTIES, Difficulty, Puzzle } from "@/lib/sudoku/generator";
 import { User, fetchRemote, loadLocal, pushRemote, saveLocal } from "@/lib/sync";
 
@@ -23,6 +23,9 @@ export function SudokuApp() {
   const [panel, setPanel] = useState<Panel>(null);
   const [generating, setGenerating] = useState<Difficulty | null>(null);
   const [winSeen, setWinSeen] = useState(true);
+  const [theme, setTheme] = useState<Theme>("light");
+  // digit highlighted by tapping a key with no editable cell selected
+  const [focusDigit, setFocusDigit] = useState<number | null>(null);
 
   const t = dict[lang];
   const game = doc.game;
@@ -61,6 +64,7 @@ export function SudokuApp() {
     const local = loadLocal();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser-only storage after mount
     setLang(loadLang());
+    setTheme(currentTheme());
     docRef.current = local;
     setDoc(local);
     setReady(true);
@@ -139,11 +143,25 @@ export function SudokuApp() {
     [selected, notesMode, updateGame],
   );
 
+  // a digit key: fills the selected cell, or — with nothing editable selected — highlights that digit
+  const pressDigit = useCallback(
+    (d: number) => {
+      const g = docRef.current.game;
+      if (g && selected !== null && !isGiven(g, selected) && !g.completed) {
+        input(d);
+      } else {
+        setSelected(null);
+        setFocusDigit((f) => (f === d ? null : d));
+      }
+    },
+    [selected, input],
+  );
+
   // --- hardware keyboard (tablets / desktop) ---
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (panel || generating) return;
-      if (e.key >= "1" && e.key <= "9") input(+e.key);
+      if (e.key >= "1" && e.key <= "9") pressDigit(+e.key);
       else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") input(0);
       else if (e.key.toLowerCase() === "n") setNotesMode((m) => !m);
       else if (e.key.startsWith("Arrow")) {
@@ -160,7 +178,19 @@ export function SudokuApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [input, panel, generating]);
+  }, [input, pressDigit, panel, generating]);
+
+  const selectCell = (i: number) => {
+    setSelected(i);
+    setFocusDigit(null);
+  };
+
+  const toggleTheme = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    saveTheme(next);
+    applyTheme(next);
+  };
 
   const changeLang = (l: Lang) => {
     setLang(l);
@@ -168,20 +198,24 @@ export function SudokuApp() {
     document.documentElement.lang = l;
   };
 
-  if (!ready) return <div className="min-h-dvh" />;
+  if (!ready) return <div className="h-dvh" />;
 
-  const selectedEditable = game && selected !== null && !isGiven(game, selected) && !game.completed;
+  const selectedEditable = !!game && selected !== null && !isGiven(game, selected) && !game.completed;
+  const canErase = selectedEditable && (valueAt(game!, selected!) !== 0 || game!.notes[selected!] !== 0);
   const showWin = game?.completed && !winSeen;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[520px] flex-col px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),1rem)]">
+    <div className="mx-auto flex h-dvh w-full max-w-[520px] flex-col px-4 pt-[max(env(safe-area-inset-top),0.5rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)]">
       {/* header */}
-      <header className="flex items-center justify-between py-2">
-        <h1 className="text-[1.7rem] font-extrabold tracking-tight text-[var(--line)]">Sudoku</h1>
-        <div className="flex items-center gap-1">
+      <header className="flex shrink-0 items-center justify-between py-1">
+        <h1 className="text-[1.75rem] font-black tracking-tight text-[var(--line)]">Sudoku</h1>
+        <div className="flex items-center">
+          <button onClick={toggleTheme} className="icon-btn" aria-label={theme === "dark" ? t.lightMode : t.darkMode}>
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          </button>
           <button
             onClick={() => changeLang(lang === "hu" ? "en" : "hu")}
-            className="icon-btn px-3 text-base font-bold"
+            className="icon-btn text-base font-extrabold"
             aria-label={t.language}
           >
             {lang === "hu" ? "EN" : "HU"}
@@ -192,7 +226,7 @@ export function SudokuApp() {
           <button onClick={() => setPanel("account")} className="icon-btn overflow-hidden" aria-label={user ? t.signOut : t.signIn}>
             {user?.image ? (
               // eslint-disable-next-line @next/next/no-img-element -- tiny avatar from Google
-              <img src={user.image} alt="" className="h-9 w-9 rounded-full" referrerPolicy="no-referrer" />
+              <img src={user.image} alt="" className="h-9 w-9 rounded-full ring-2 ring-[var(--line)]" referrerPolicy="no-referrer" />
             ) : (
               <UserIcon />
             )}
@@ -200,68 +234,72 @@ export function SudokuApp() {
         </div>
       </header>
 
-      {/* status bar */}
-      <div className="flex items-center justify-between py-2 text-lg">
-        <span className="font-semibold">{game ? t.difficulty[game.difficulty] : ""}</span>
-        <span className="text-[var(--muted)]">
-          {game ? (
-            <>
-              {t.mistakes}: <b className={game.mistakes ? "text-[var(--wrong)]" : "text-[var(--ink)]"}>{game.mistakes}</b>
-            </>
-          ) : null}
-        </span>
-        <button onClick={() => setPanel("new")} className="flex items-center gap-1 rounded-full bg-[var(--accent)] px-4 py-2 text-base font-bold text-[var(--accent-ink)] active:scale-95">
-          <PlusIcon />
-          {t.newGame}
-        </button>
-      </div>
+      {/* game block: status + board + controls stay together, centered in the leftover height */}
+      <main className="flex min-h-0 flex-1 flex-col justify-center gap-3 py-2">
+        <div className="flex shrink-0 items-center justify-between text-lg">
+          <span className="rounded-full bg-[var(--peer)] px-3 py-1 font-extrabold">
+            {game ? t.difficulty[game.difficulty] : " "}
+          </span>
+          {game && (
+            <span className="font-semibold text-[var(--muted)]">
+              {t.mistakes}:{" "}
+              <b className={`text-xl ${game.mistakes ? "text-[var(--wrong)]" : "text-[var(--ink)]"}`}>{game.mistakes}</b>
+            </span>
+          )}
+        </div>
 
-      {/* board, vertically centered in the space left over on tall phones */}
-      <div className="flex flex-1 flex-col justify-center py-2">
-        {game ? (
-          <Board game={game} selected={selected} onSelect={setSelected} lang={lang} />
-        ) : (
-          <div className="aspect-square w-full rounded-xl border-[3px] border-dashed border-[var(--thin)]" />
-        )}
-      </div>
+        {/* board: square, as wide as the screen but shrinks on short phones */}
+        <div className="flex min-h-0 shrink items-center justify-center [container-type:size]" style={{ height: "min(calc(100vw - 2rem), 488px)" }}>
+          <div className="aspect-square w-[min(100cqw,100cqh)]">
+            {game ? (
+              <Board game={game} selected={selected} focusDigit={focusDigit} onSelect={selectCell} lang={lang} />
+            ) : (
+              <div className="h-full w-full rounded-xl border-[3px] border-dashed border-[var(--thin)]" />
+            )}
+          </div>
+        </div>
 
-      {/* controls sit at the bottom, within thumb reach */}
-      <div className="pt-2">
-      <div className="grid grid-cols-2 gap-3 pb-3">
-        <button
-          onClick={() => setNotesMode((m) => !m)}
-          aria-pressed={notesMode}
-          className={`tool-btn ${notesMode ? "bg-[var(--accent)] text-[var(--accent-ink)]" : ""}`}
-        >
-          <PencilIcon />
-          {t.notes}
-          <span className="ml-1 rounded-full bg-black/10 px-2 text-sm font-bold">{notesMode ? "ON" : "OFF"}</span>
-        </button>
-        <button onClick={() => input(0)} disabled={!selectedEditable || (valueAt(game, selected!) === 0 && !game.notes[selected!])} className="tool-btn">
-          <EraseIcon />
-          {t.erase}
-        </button>
-      </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2">
+          <button
+            onClick={() => setNotesMode((m) => !m)}
+            aria-pressed={notesMode}
+            className={`tool-btn ${notesMode ? "tool-btn-on" : ""}`}
+          >
+            <PencilIcon />
+            {t.notes}
+            <span className={`rounded-full px-2 text-sm font-extrabold ${notesMode ? "bg-[var(--surface)] text-[var(--ink)]" : "bg-[var(--peer)]"}`}>
+              {notesMode ? t.on : t.off}
+            </span>
+          </button>
+          <button onClick={() => setPanel("new")} className="tool-btn">
+            <PlusIcon />
+            {t.newGame}
+          </button>
+        </div>
 
-      {/* number pad: two rows of big keys (5 + 4, centered) */}
-      <div className="flex flex-wrap justify-center gap-2">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
-          const left = game ? 9 - placedCount(game, d) : 9;
-          return (
-            <button
-              key={d}
-              onClick={() => input(d)}
-              disabled={!selectedEditable || left === 0}
-              aria-label={`${d}`}
-              className={`num-btn w-[calc((100%-2rem)/5)] ${notesMode ? "num-btn-notes" : ""}`}
-            >
-              <span className="text-[2.1rem] leading-none">{d}</span>
-              <span className="mt-1 text-xs font-bold text-[var(--muted)]">{left > 0 ? left : "✓"}</span>
-            </button>
-          );
-        })}
-      </div>
-      </div>
+        {/* keypad: 2 × 5 — digits 1–9 and erase */}
+        <div className="grid shrink-0 grid-cols-5 gap-2">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
+            const left = game ? 9 - placedCount(game, d) : 9;
+            return (
+              <button
+                key={d}
+                onClick={() => pressDigit(d)}
+                disabled={!game || game.completed || left === 0}
+                aria-label={`${d}`}
+                className={`num-btn ${notesMode ? "num-btn-notes" : ""} ${focusDigit === d && !selectedEditable ? "num-btn-focus" : ""}`}
+              >
+                <span className="text-[clamp(1.7rem,4.8dvh,2.6rem)] leading-none">{d}</span>
+                <span className="mt-0.5 text-xs font-extrabold text-[var(--muted)]">{left > 0 ? left : "✓"}</span>
+              </button>
+            );
+          })}
+          <button onClick={() => input(0)} disabled={!canErase} aria-label={t.erase} className="num-btn text-[var(--ink)]">
+            <EraseIcon />
+            <span className="mt-1 text-xs font-extrabold">{t.erase}</span>
+          </button>
+        </div>
+      </main>
 
       {/* dialogs */}
       {panel === "new" && (

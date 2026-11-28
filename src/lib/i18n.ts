@@ -25,6 +25,10 @@ type Dict = {
   playAgain: string;
   language: string;
   privacy: string;
+  darkMode: string;
+  lightMode: string;
+  on: string;
+  off: string;
 };
 
 export const dict: Record<Lang, Dict> = {
@@ -56,6 +60,10 @@ export const dict: Record<Lang, Dict> = {
     playAgain: "Még egyet!",
     language: "Nyelv",
     privacy: "Adatvédelem",
+    darkMode: "Sötét mód",
+    lightMode: "Világos mód",
+    on: "BE",
+    off: "KI",
   },
   en: {
     newGame: "New game",
@@ -85,5 +93,9 @@ export const dict: Record<Lang, Dict> = {
     playAgain: "Another one!",
     language: "Language",
     privacy: "Privacy",
+    darkMode: "Dark mode",
+    lightMode: "Light mode",
+    on: "ON",
+    off: "OFF",
   },
 };

@@ -16,15 +16,21 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f0e4" },
-    { media: "(prefers-color-scheme: dark)", color: "#141a24" },
+    { media: "(prefers-color-scheme: light)", color: "#f4eddf" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e131b" },
   ],
   viewportFit: "cover",
 };
 
+// Runs before first paint: applies the saved light/dark choice so the page never flashes.
+const themeScript = `try{var t=localStorage.getItem("sudokucraft:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="hu" className={`${nunito.variable} antialiased`}>
+    <html lang="hu" className={`${nunito.variable} antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>
         {children}
         <ServiceWorker />

@@ -1,43 +1,72 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #f6f0e4;
-  --surface: #fffdf8;
-  --ink: #1f2d44;
-  --muted: #6b7385;
-  --line: #24457a;
-  --thin: #cfc6b4;
-  --given: #1f2d44;
-  --entry: #2a5db0;
-  --wrong: #c0392b;
-  --wrong-bg: #fbe1dc;
-  --sel: #f6c560;
-  --sel-strong: #d9961a;
-  --peer: #ede4d1;
-  --same: #f7dc9c;
-  --accent: #24457a;
+/*
+  Palette is tuned for comfortable reading by older eyes: body text and digits are ≥ 7:1
+  against their background, grid lines and highlights are clearly visible, nothing relies
+  on color alone (wrong digits are also bold and on a tinted cell).
+*/
+:root,
+:root[data-theme="light"] {
+  --bg: #f4eddf;
+  --surface: #fffdf7;
+  --ink: #101828;
+  --muted: #3f4757;
+  --note: #2b3445;
+  --line: #17325e;
+  --thin: #a99c80;
+  --given: #101828;
+  --entry: #1747a6;
+  --wrong: #b1120a;
+  --wrong-bg: #fcd9d3;
+  --sel: #f2b52c;
+  --sel-strong: #b9780a;
+  --peer: #e8dcc2;
+  --same: #f6d27a;
+  --accent: #17325e;
   --accent-ink: #ffffff;
   color-scheme: light;
 }
 
+/* dark: used when chosen in the app, or when the phone is dark and nothing was chosen */
+:root[data-theme="dark"] {
+  --bg: #0e131b;
+  --surface: #182130;
+  --ink: #f3f6fb;
+  --muted: #c3cad6;
+  --note: #dbe2ee;
+  --line: #9dbcf0;
+  --thin: #4b5a73;
+  --given: #f3f6fb;
+  --entry: #8cc4ff;
+  --wrong: #ff8b7b;
+  --wrong-bg: #5c211c;
+  --sel: #8a6516;
+  --sel-strong: #f5bd45;
+  --peer: #243149;
+  --same: #5e4c17;
+  --accent: #9dbcf0;
+  --accent-ink: #0b1018;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141a24;
-    --surface: #1c2432;
-    --ink: #e8ecf3;
-    --muted: #9aa4b6;
-    --line: #8fb0e6;
-    --thin: #39455a;
-    --given: #e8ecf3;
-    --entry: #8fc1ff;
-    --wrong: #ff7b6b;
-    --wrong-bg: #4a2523;
-    --sel: #6b5520;
-    --sel-strong: #f0b743;
-    --peer: #263043;
-    --same: #4a3f20;
-    --accent: #8fb0e6;
-    --accent-ink: #10161f;
+  :root:not([data-theme="light"]) {
+    --bg: #0e131b;
+    --surface: #182130;
+    --ink: #f3f6fb;
+    --muted: #c3cad6;
+    --note: #dbe2ee;
+    --line: #9dbcf0;
+    --thin: #4b5a73;
+    --given: #f3f6fb;
+    --entry: #8cc4ff;
+    --wrong: #ff8b7b;
+    --wrong-bg: #5c211c;
+    --sel: #8a6516;
+    --sel-strong: #f5bd45;
+    --peer: #243149;
+    --same: #5e4c17;
+    --accent: #9dbcf0;
+    --accent-ink: #0b1018;
     color-scheme: dark;
   }
 }
@@ -65,27 +94,39 @@ button {
 
 button:disabled {
   cursor: default;
-  opacity: 0.4;
+  opacity: 0.35;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--sel-strong);
+  outline-offset: 2px;
 }
 
 @layer components {
   .icon-btn {
-    @apply flex h-11 min-w-11 items-center justify-center rounded-full text-[var(--line)] active:bg-[var(--peer)];
+    @apply flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-[var(--line)] active:bg-[var(--peer)];
   }
+  /* key heights follow the screen height a little, so short phones still fit everything */
   .tool-btn {
-    @apply flex h-14 items-center justify-center gap-2 rounded-xl border-2 border-[var(--thin)] bg-[var(--surface)] text-lg font-bold transition-colors active:scale-95;
+    @apply flex h-[clamp(2.9rem,7dvh,4rem)] items-center justify-center gap-2 rounded-xl border-2 border-[var(--thin)] bg-[var(--surface)] text-lg font-extrabold text-[var(--ink)] active:scale-95;
+  }
+  .tool-btn-on {
+    @apply border-[var(--sel-strong)] bg-[var(--sel)] text-[var(--ink)];
   }
   .num-btn {
-    @apply flex h-[4.25rem] flex-col items-center justify-center rounded-xl bg-[var(--surface)] font-bold text-[var(--entry)] shadow-sm ring-1 ring-[var(--thin)] active:scale-95 active:bg-[var(--sel)];
+    @apply flex h-[clamp(3.3rem,9.5dvh,5.25rem)] flex-col items-center justify-center rounded-xl border-2 border-[var(--thin)] bg-[var(--surface)] font-extrabold text-[var(--entry)] shadow-sm active:scale-95 active:bg-[var(--sel)];
   }
-  /* notes mode: dashed outline + pencil-ish color so it's obvious the keys write small marks */
+  /* notes mode: dashed amber outline so it's obvious the keys write small marks */
   .num-btn-notes {
-    @apply text-[var(--sel-strong)] outline-2 outline-offset-[-2px] outline-dashed outline-[var(--sel-strong)];
+    @apply border-dashed border-[var(--sel-strong)] text-[var(--sel-strong)];
+  }
+  .num-btn-focus {
+    @apply border-[var(--sel-strong)] bg-[var(--same)];
   }
   .primary-btn {
-    @apply w-full rounded-xl bg-[var(--accent)] py-4 text-xl font-bold text-[var(--accent-ink)] active:scale-[0.98];
+    @apply w-full rounded-xl bg-[var(--accent)] py-4 text-xl font-extrabold text-[var(--accent-ink)] active:scale-[0.98];
   }
   .secondary-btn {
-    @apply w-full rounded-xl border-2 border-[var(--thin)] py-4 text-xl font-bold active:scale-[0.98];
+    @apply w-full rounded-xl border-2 border-[var(--thin)] py-4 text-xl font-extrabold active:scale-[0.98];
   }
 }
