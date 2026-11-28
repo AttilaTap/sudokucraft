@@ -1,8 +1,13 @@
-// Minimal offline support:
-//  - pages: network first, fall back to the cached copy (so the app opens without internet)
-//  - hashed build assets, icons, fonts: cache first (they never change under the same URL)
-//  - /api/*: always network (sync handles being offline itself)
-const CACHE = "sudokucraft-v2";
+// Offline support for the installed app.
+//
+// Everything is NETWORK FIRST: when online the phone always gets the newest files, and the
+// cache is only a fallback for when there is no connection. (An earlier cache-first version
+// kept serving an outdated puzzle worker after an update — never again.)
+//
+// Bump VERSION whenever this file's behaviour changes: the new worker then deletes every
+// older cache on activation.
+const VERSION = "v3";
+const CACHE = `sudokucraft-${VERSION}`;
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -24,34 +29,20 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(url.pathname, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/"))),
-    );
-    return;
-  }
+  // pages are cached per path (ignoring ?query), everything else per full URL
+  const key = req.mode === "navigate" ? url.pathname : req;
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || /\.(png|svg|woff2?)$/.test(url.pathname)) {
-    event.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(req, copy));
-            }
-            return res;
-          }),
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(key, copy));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(key).then((hit) => hit || (req.mode === "navigate" ? caches.match("/") : Response.error())),
       ),
-    );
-  }
+  );
 });

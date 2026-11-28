@@ -83,21 +83,19 @@ export function placedCount(g: Game, d: number): number {
 
 const isDigits = (s: unknown) => typeof s === "string" && /^[0-9]{81}$/.test(s);
 
-export function isSaveDoc(x: unknown): x is SaveDoc {
+/** A real puzzle has between 17 and 60 givens; anything else (e.g. a fully filled grid) is broken. */
+export const isPlayablePuzzle = (puzzle: string) => {
+  const givens = [...puzzle].filter((c) => c !== "0").length;
+  return givens >= 17 && givens <= 60;
+};
+
+export function isGame(x: unknown): x is Game {
   if (!x || typeof x !== "object") return false;
-  const d = x as SaveDoc;
-  if (typeof d.updatedAt !== "number" || !d.stats || typeof d.stats !== "object") return false;
-  if (d.progress !== undefined && !isProgress(d.progress)) return false;
-  for (const k of DIFFICULTIES) {
-    const s = d.stats[k];
-    if (!s || typeof s.played !== "number" || typeof s.won !== "number") return false;
-  }
-  if (d.game === null) return true;
-  const g = d.game;
+  const g = x as Game;
   return (
-    !!g &&
     DIFFICULTIES.includes(g.difficulty) &&
     isDigits(g.puzzle) &&
+    isPlayablePuzzle(g.puzzle) &&
     isDigits(g.solution) &&
     isDigits(g.board) &&
     Array.isArray(g.notes) &&
@@ -108,4 +106,31 @@ export function isSaveDoc(x: unknown): x is SaveDoc {
     typeof g.startedAt === "number" &&
     (g.daily === undefined || (typeof g.daily === "string" && /^\d{4}-\d{2}-\d{2}$/.test(g.daily)))
   );
+}
+
+/** Everything except the game in progress (stats, progress, timestamp). */
+function isDocShell(d: SaveDoc): boolean {
+  if (typeof d.updatedAt !== "number" || !d.stats || typeof d.stats !== "object") return false;
+  if (d.progress !== undefined && !isProgress(d.progress)) return false;
+  return DIFFICULTIES.every((k) => {
+    const s = d.stats[k];
+    return !!s && typeof s.played === "number" && typeof s.won === "number";
+  });
+}
+
+/** Strict check, used by the server before saving. */
+export function isSaveDoc(x: unknown): x is SaveDoc {
+  if (!x || typeof x !== "object") return false;
+  const d = x as SaveDoc;
+  return isDocShell(d) && (d.game === null || isGame(d.game));
+}
+
+/**
+ * Lenient load for the app: a broken game in progress is dropped, but stats, streak and badges
+ * are kept, so one bad puzzle can never wipe someone's history.
+ */
+export function parseSaveDoc(x: unknown): SaveDoc | null {
+  if (!x || typeof x !== "object" || !isDocShell(x as SaveDoc)) return null;
+  const d = x as SaveDoc;
+  return normalizeDoc({ ...d, game: isGame(d.game) ? d.game : null });
 }

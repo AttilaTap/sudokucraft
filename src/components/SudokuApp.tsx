@@ -6,11 +6,11 @@ import { Board } from "./Board";
 import { Confetti } from "./Confetti";
 import { Dialog } from "./Dialog";
 import { ChartIcon, EraseIcon, MoonIcon, PencilIcon, PlusIcon, SunIcon, UserIcon } from "./icons";
-import { Game, SaveDoc, emptyDoc, enter, isGiven, newGame, placedCount, toggleNote, valueAt } from "@/lib/game";
+import { Game, SaveDoc, emptyDoc, enter, isGiven, isPlayablePuzzle, newGame, placedCount, toggleNote, valueAt } from "@/lib/game";
 import { Lang, dict } from "@/lib/i18n";
 import { Theme, applyTheme, currentTheme, loadLang, saveLang, saveTheme } from "@/lib/settings";
 import { BADGES, currentStreak, dayKey, emptyProgress, recordWin, starsFor } from "@/lib/progress";
-import { DIFFICULTIES, Difficulty, Puzzle, dailyDifficulty } from "@/lib/sudoku/generator";
+import { DIFFICULTIES, Difficulty, Puzzle, dailyDifficulty, generate, generateDaily } from "@/lib/sudoku/generator";
 import type { WorkerRequest } from "@/lib/sudoku/worker";
 import { User, fetchRemote, loadLocal, pushRemote, saveLocal } from "@/lib/sync";
 
@@ -131,9 +131,15 @@ export function SudokuApp() {
     w.onmessage = (e: MessageEvent<Puzzle>) => {
       w.terminate();
       worker.current = null;
+      // Never trust the worker blindly: right after an app update a stale cached worker could
+      // answer in an old format. If the puzzle looks wrong, build it here on the main thread.
+      let p = e.data;
+      if (!p || p.difficulty !== difficulty || !Array.isArray(p.puzzle) || !isPlayablePuzzle(p.puzzle.join(""))) {
+        p = daily ? generateDaily(daily) : generate(difficulty);
+      }
       const cur = docRef.current;
       const stats = { ...cur.stats, [difficulty]: { ...cur.stats[difficulty], played: cur.stats[difficulty].played + 1 } };
-      commit({ ...cur, game: newGame(e.data, daily), stats });
+      commit({ ...cur, game: newGame(p, daily), stats });
       setSelected(null);
       setNotesMode(false);
       setGenerating(null);
